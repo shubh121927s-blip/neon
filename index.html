@@ -35,7 +35,7 @@
 </head>
 <body>
   <main class="wrap">
-    <header><h1>⚡ NEON CLASH 3D</h1><div class="hint">ARCADE MODE • ROUND 1 • FIGHT!</div></header>
+    <header><h1>⚡ NEON CLASH 3D</h1><div class="hint">ARCADE BATTLE • ROUND 1 • FIGHT!</div></header>
     <section class="game">
       <canvas id="arena" width="1100" height="620"></canvas>
       <div class="hud">
@@ -45,7 +45,7 @@
       </div>
       <div id="overlay" class="overlay"><div class="card"><h2>NEON CLASH</h2><p id="status">Fight your brother online or on one keyboard.</p><button id="start">LOCAL FIGHT</button><hr><button id="create">CREATE ROOM</button><p id="roomText"></p><input id="room" maxlength="6" placeholder="Enter 6-letter room code"><button id="join">JOIN ROOM</button></div></div>
     </section>
-    <div class="controls"><span><b style="color:#14f195">BOTH PLAYERS</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> special</span><span>Use the same keys on both laptops</span></div>
+    <div class="controls"><span><b style="color:#14f195">BOTH PLAYERS</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>Q</kbd><kbd>E</kbd> sidestep · <kbd>W</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> power</span><span>Use the same keys on both laptops</span></div>
   </main>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script>
@@ -54,8 +54,8 @@
     addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (['arrowleft','arrowright','arrowup',' '].includes(e.key.toLowerCase())) e.preventDefault(); sendInput(); });
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; sendInput(); });
     addEventListener('blur', () => { Object.keys(keys).forEach(k => delete keys[k]); });
-    const p1 = fighter(245, '#14f195', '#00d9ff', 1, { left:'a', right:'d', jump:'w', punch:'j', kick:'k', special:'l' });
-    const p2 = fighter(855, '#ff4d9d', '#ff9f43', -1, { left:'a', right:'d', jump:'w', punch:'j', kick:'k', special:'l' });
+    const p1 = fighter(245, '#14f195', '#00d9ff', 1, { left:'a', right:'d', stepL:'q', stepR:'e', jump:'w', punch:'j', kick:'k', special:'l' });
+    const p2 = fighter(855, '#ff4d9d', '#ff9f43', -1, { left:'a', right:'d', stepL:'q', stepR:'e', jump:'w', punch:'j', kick:'k', special:'l' });
     let running = false, ended = false, time = 60, last = 0, shake = 0;
     function fighter(x, color, accent, dir, control) { return { x, y:floor, vx:0, vy:0, dir, color, accent, control, hp:100, meter:0, grounded:true, attack:0, attackType:'', cooldown:0, hurt:0, block:false, wins:0 }; }
     function reset() { Object.assign(p1, fighter(245,p1.color,p1.accent,1,p1.control)); Object.assign(p2, fighter(855,p2.color,p2.accent,-1,p2.control)); time=60; ended=false; running=true; document.querySelector('#overlay').style.display='none'; last=performance.now(); requestAnimationFrame(loop); }
@@ -65,7 +65,8 @@
     function update(a,b,dt,input=keys) {
       const k=a.control; a.cooldown=Math.max(0,a.cooldown-dt); a.hurt=Math.max(0,a.hurt-dt); a.block=input[k.jump] && !a.grounded;
       if(input[k.punch]) attack(a,b,'punch'); if(input[k.kick]) attack(a,b,'kick'); if(input[k.special]) attack(a,b,'special');
-      if(a.hurt===0 && a.attack===0) { a.vx=0; if(input[k.left]) {a.vx=-3.8;a.dir=-1;} if(input[k.right]) {a.vx=3.8;a.dir=1;} if(input[k.jump] && a.grounded) {a.vy=-13;a.grounded=false;} }
+      if(a.hurt===0) { a.vx=0; if(input[k.left]) {a.vx=-3.8;a.dir=-1;} if(input[k.right]) {a.vx=3.8;a.dir=1;} if(input[k.stepL]) a.x-=2.8; if(input[k.stepR]) a.x+=2.8; if(input[k.jump] && a.grounded && a.attack===0) {a.vy=-13;a.grounded=false;} }
+      if(a.attack>0 && a.attackType==='special') a.vx=a.dir*2.4;
       a.vy += .6*dt; a.x += a.vx*dt; a.y += a.vy*dt; if(a.y>=floor){a.y=floor;a.vy=0;a.grounded=true;} a.x=Math.max(50,Math.min(W-50,a.x));
       if(a.attack>0) { const was=a.attack; a.attack-=dt; const hitFrame=(a.attackType==='special'?20:12); if(was>=hitFrame && a.attack<hitFrame) { const reach=a.attackType==='special'?150:88, dmg=a.attackType==='kick'?9: a.attackType==='special'?18:6; if(Math.abs(a.x-b.x)<reach && a.dir*(b.x-a.x)>-18) { b.hp=Math.max(0,b.hp-(b.block?Math.ceil(dmg*.25):dmg)); b.hurt=b.block?5:13; a.meter=Math.min(100,a.meter+dmg*1.5); burst((a.x+b.x)/2,floor-75,b.block?'#ffe66d':a.accent,b.block?8:18); shake=b.block?3:8; } } }
     }
