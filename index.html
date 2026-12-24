@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Clash 3D — Arcade Fighter</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; overflow: hidden; background: #09051a; }
+    .wrap { width: min(1100px, 100vw); padding: 14px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 10px; }
+    h1 { margin: 0; font-size: clamp(1.2rem, 3vw, 2rem); letter-spacing: .08em; color: #fff; text-shadow: 0 0 16px #a855f7; }
+    .hint { color: #b9b4dc; font-size: .8rem; text-align: right; }
+    .game { position: relative; border: 2px solid #6243b5; border-radius: 16px; box-shadow: 0 0 35px #3b207f88, inset 0 0 30px #1f1351; overflow: hidden; background: #100b2b; }
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #100b2b; }
+    .hud { position: absolute; inset: 14px 16px auto; display: grid; grid-template-columns: 1fr 120px 1fr; gap: 14px; align-items: start; pointer-events: none; }
+    .name { font-weight: 900; letter-spacing: .08em; font-size: .85rem; margin-bottom: 5px; }
+    .p2 { text-align: right; }
+    .bar { height: 19px; border: 2px solid #fff; background: #211a43; box-shadow: 0 0 12px #000; overflow: hidden; }
+    .fill { width: 100%; height: 100%; transition: width .08s; background: linear-gradient(90deg, #14f195, #00d9ff); }
+    .p2 .fill { margin-left: auto; background: linear-gradient(90deg, #ff4d9d, #ff9f43); }
+    .meter { margin-top: 5px; height: 5px; border-radius: 6px; background: #2a2151; overflow: hidden; }
+    .meter i { display: block; height: 100%; width: 0; background: #ffe66d; box-shadow: 0 0 8px #ffe66d; }
+    .timer { text-align: center; font-size: 2rem; font-weight: 900; color: #ffe66d; text-shadow: 0 0 14px #ff9d00; }
+    .controls { display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; color: #aaa3cf; font-size: .76rem; }
+    kbd { padding: 2px 5px; border: 1px solid #7166a8; border-radius: 4px; color: #fff; background: #211a43; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #080417aa; backdrop-filter: blur(4px); }
+    .card { text-align: center; padding: 26px; border: 1px solid #a855f7; border-radius: 18px; background: #150d35eF; box-shadow: 0 0 32px #a855f766; }
+    .card h2 { margin: 0 0 8px; font-size: 2rem; color: #fff; }
+    .card p { margin: 4px 0 18px; color: #c8c1e8; }
+    button { cursor: pointer; border: 0; border-radius: 999px; padding: 11px 22px; font-weight: 900; color: #150d35; background: linear-gradient(90deg, #ffe66d, #ff9f43); box-shadow: 0 0 18px #ff9f4388; }
+    @media (max-width: 650px) { .controls { font-size: .65rem; } .hud { inset: 9px; grid-template-columns: 1fr 56px 1fr; } .timer { font-size: 1.25rem; } .bar { height: 14px; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header><h1>⚡ NEON CLASH 3D</h1><div class="hint">ARCADE MODE • ROUND 1 • FIGHT!</div></header>
+    <section class="game">
+      <canvas id="arena" width="1100" height="620"></canvas>
+      <div class="hud">
+        <div><div class="name" style="color:#14f195">PLAYER 1 • NOVA</div><div class="bar"><div id="hp1" class="fill"></div></div><div class="meter"><i id="sp1"></i></div></div>
+        <div id="timer" class="timer">60</div>
+        <div class="p2"><div class="name" style="color:#ff4d9d">PLAYER 2 • VOLT</div><div class="bar"><div id="hp2" class="fill"></div></div><div class="meter"><i id="sp2"></i></div></div>
+      </div>
+      <div id="overlay" class="overlay"><div class="card"><h2>NEON CLASH</h2><p id="status">Fight your brother online or on one keyboard.</p><button id="start">LOCAL FIGHT</button><hr><button id="create">CREATE ONLINE ROOM</button><p id="roomText"></p><input id="room" maxlength="24" placeholder="Paste room code here"><button id="join">JOIN ONLINE ROOM</button></div></div>
+    </section>
+    <div class="controls"><span><b style="color:#14f195">P1</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>F</kbd> punch · <kbd>G</kbd> kick · <kbd>H</kbd> special</span><span><b style="color:#ff4d9d">P2</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> special</span></div>
+  </main>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    const c = document.querySelector('#arena'), ctx = c.getContext('2d');
+    const keys = {}, particles = [], W = c.width, H = c.height, floor = 518;
+    addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (['arrowleft','arrowright','arrowup',' '].includes(e.key.toLowerCase())) e.preventDefault(); });
+    addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    const p1 = fighter(245, '#14f195', '#00d9ff', 1, { left:'a', right:'d', jump:'w', punch:'f', kick:'g', special:'h' });
+    const p2 = fighter(855, '#ff4d9d', '#ff9f43', -1, { left:'arrowleft', right:'arrowright', jump:'arrowup', punch:'j', kick:'k', special:'l' });
+    let running = false, ended = false, time = 60, last = 0, shake = 0;
+    function fighter(x, color, accent, dir, control) { return { x, y:floor, vx:0, vy:0, dir, color, accent, control, hp:100, meter:0, grounded:true, attack:0, attackType:'', cooldown:0, hurt:0, block:false, wins:0 }; }
+    function reset() { Object.assign(p1, fighter(245,p1.color,p1.accent,1,p1.control)); Object.assign(p2, fighter(855,p2.color,p2.accent,-1,p2.control)); time=60; ended=false; running=true; document.querySelector('#overlay').style.display='none'; last=performance.now(); requestAnimationFrame(loop); }
+    document.querySelector('#start').onclick = () => { online=false; host=false; conn=null; reset(); };
+    function burst(x,y,color,n=12) { for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()-.5)*8,vy:(Math.random()-.8)*8,life:1,color,size:2+Math.random()*5}); }
+    function attack(a,b,type) { if(a.cooldown>0 || a.attack>0 || a.hurt>0) return; if(type==='special' && a.meter<35) return; a.attack=type==='special'?28:18; a.attackType=type; a.cooldown=type==='special'?45:24; if(type==='special') a.meter-=35; }
+    function update(a,b,dt) {
+      const k=a.control; a.cooldown=Math.max(0,a.cooldown-dt); a.hurt=Math.max(0,a.hurt-dt); a.block=keys[k.jump] && !a.grounded;
+      if(keys[k.punch]) attack(a,b,'punch'); if(keys[k.kick]) attack(a,b,'kick'); if(keys[k.special]) attack(a,b,'special');
+      if(a.hurt===0 && a.attack===0) { a.vx=0; if(keys[k.left]) {a.vx=-3.8;a.dir=-1;} if(keys[k.right]) {a.vx=3.8;a.dir=1;} if(keys[k.jump] && a.grounded) {a.vy=-13;a.grounded=false;} }
+      a.vy += .6*dt; a.x += a.vx*dt; a.y += a.vy*dt; if(a.y>=floor){a.y=floor;a.vy=0;a.grounded=true;} a.x=Math.max(50,Math.min(W-50,a.x));
+      if(a.attack>0) { const was=a.attack; a.attack-=dt; const hitFrame=(a.attackType==='special'?20:12); if(was>=hitFrame && a.attack<hitFrame) { const reach=a.attackType==='special'?150:88, dmg=a.attackType==='kick'?9: a.attackType==='special'?18:6; if(Math.abs(a.x-b.x)<reach && a.dir*(b.x-a.x)>-18) { b.hp=Math.max(0,b.hp-(b.block?Math.ceil(dmg*.25):dmg)); b.hurt=b.block?5:13; a.meter=Math.min(100,a.meter+dmg*1.5); burst((a.x+b.x)/2,floor-75,b.block?'#ffe66d':a.accent,b.block?8:18); shake=b.block?3:8; } } }
+    }
+    function drawFighter(a) { const x=a.x, y=a.y; ctx.save(); ctx.translate(x,y); ctx.scale(a.dir,1); ctx.globalAlpha=a.hurt? .65+Math.sin(a.hurt*3)*.35:1; ctx.shadowBlur=18; ctx.shadowColor=a.color; ctx.fillStyle=a.color; ctx.fillRect(-19,-92,38,56); ctx.fillStyle='#f3d1ba'; ctx.beginPath();ctx.arc(0,-111,18,0,Math.PI*2);ctx.fill(); ctx.fillStyle=a.accent;ctx.fillRect(-18,-128,36,8); ctx.fillStyle='#17112f';ctx.fillRect(-10,-114,5,4);ctx.fillRect(6,-114,5,4); ctx.fillStyle=a.color; ctx.fillRect(-19,-36,13,36);ctx.fillRect(6,-36,13,36); ctx.fillRect(19,-83,28,11); ctx.fillRect(-47,-83,28,11); if(a.attack>0){ctx.fillStyle=a.attackType==='special'?'#ffe66d':a.accent;ctx.shadowBlur=28;ctx.beginPath();ctx.arc(a.attackType==='special'?78:52,-77,a.attackType==='special'?32:18,0,Math.PI*2);ctx.fill();} ctx.restore(); }
+    function draw() { ctx.save(); if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake--;} const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#171044');g.addColorStop(1,'#09051a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H); ctx.strokeStyle='#33266c';ctx.lineWidth=1; for(let x=0;x<W;x+=55){ctx.beginPath();ctx.moveTo(x,120);ctx.lineTo(W/2+(x-W/2)*2.5,floor);ctx.stroke();} for(let y=180;y<floor;y+=42){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();} ctx.fillStyle='#24165a';ctx.fillRect(0,floor,W,H-floor);ctx.fillStyle='#a855f7';ctx.shadowBlur=20;ctx.shadowColor='#a855f7';ctx.fillRect(0,floor,W,4); ctx.shadowBlur=0; for(let i=0;i<3;i++){ctx.fillStyle=i%2?'#ff4d9d':'#14f195';ctx.globalAlpha=.14;ctx.beginPath();ctx.arc(130+i*420,150,75+i*18,0,Math.PI*2);ctx.fill();} ctx.globalAlpha=1; drawFighter(p1);drawFighter(p2); particles.forEach(q=>{ctx.globalAlpha=q.life;ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,q.size,q.size);});ctx.restore(); }
+    function loop(now) { if(!running)return; const dt=Math.min(2,(now-last)/16.67);last=now; time=Math.max(0,time-dt/60); update(p1,p2,dt);update(p2,p1,dt); particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=.25*dt;q.life-=.035*dt;}); for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1); draw(); document.querySelector('#hp1').style.width=p1.hp+'%';document.querySelector('#hp2').style.width=p2.hp+'%';document.querySelector('#sp1').style.width=p1.meter+'%';document.querySelector('#sp2').style.width=p2.meter+'%';document.querySelector('#timer').textContent=Math.ceil(time); if(time<=0||p1.hp<=0||p2.hp<=0){running=false; ended=true; const winner=p1.hp===p2.hp?'TIME DRAW!':p1.hp>p2.hp?'NOVA WINS!':'VOLT WINS!'; document.querySelector('.card h2').textContent=winner;document.querySelector('.card p').textContent='Rematch? The arena is still hungry.';document.querySelector('#start').textContent='REMATCH';document.querySelector('#overlay').style.display='grid';} else requestAnimationFrame(loop); }
+    let online = false, host = false, conn = null, remoteInput = {};
+    function pressed(){const out={};Object.keys(keys).forEach(k=>{if(keys[k])out[k]=true;});return out;}
+    function pack(a){return {x:a.x,y:a.y,vx:a.vx,vy:a.vy,dir:a.dir,hp:a.hp,meter:a.meter,grounded:a.grounded,attack:a.attack,attackType:a.attackType,hurt:a.hurt};}
+    function updateHud(){document.querySelector('#hp1').style.width=p1.hp+'%';document.querySelector('#hp2').style.width=p2.hp+'%';document.querySelector('#sp1').style.width=p1.meter+'%';document.querySelector('#sp2').style.width=p2.meter+'%';document.querySelector('#timer').textContent=Math.ceil(time);}
+    function connectGame(cn,isHost){conn=cn;host=isHost;online=true;conn.on('data',data=>{if(data.type==='input')remoteInput=data.input||{};if(data.type==='state'&&!host){Object.assign(p1,data.p1);Object.assign(p2,data.p2);time=data.time;draw();updateHud();}});conn.on('close',()=>{running=false;document.querySelector('#status').textContent='Your opponent disconnected.';document.querySelector('#overlay').style.display='grid';});reset();}
+    document.querySelector('#create').onclick=()=>{const peer=new Peer();peer.on('open',id=>{document.querySelector('#roomText').textContent='Send this room code: '+id;document.querySelector('#status').textContent='Waiting for your brother to join...';});peer.on('connection',c=>c.on('open',()=>connectGame(c,true)));};
+    document.querySelector('#join').onclick=()=>{const code=document.querySelector('#room').value.trim();if(!code)return;const peer=new Peer();peer.on('open',()=>{const c=peer.connect(code);c.on('open',()=>connectGame(c,false));});document.querySelector('#status').textContent='Connecting...';};
+    const oldUpdate=update;
+    update=function(a,b,dt,input=keys){const saved={...keys};Object.keys(keys).forEach(k=>delete keys[k]);Object.assign(keys,input);oldUpdate(a,b,dt);Object.keys(keys).forEach(k=>delete keys[k]);Object.assign(keys,saved);};
+    const oldLoop=loop;
+    loop=function(now){if(!running)return;const dt=Math.min(2,(now-last)/16.67);last=now;if(online&&!host){if(conn&&conn.open)conn.send({type:'input',input:pressed()});requestAnimationFrame(loop);return;}time=Math.max(0,time-dt/60);update(p1,p2,dt,keys);update(p2,p1,dt,online?remoteInput:keys);particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=.25*dt;q.life-=.035*dt;});for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1);draw();if(online&&host&&conn&&conn.open)conn.send({type:'state',p1:pack(p1),p2:pack(p2),time});updateHud();if(time<=0||p1.hp<=0||p2.hp<=0){running=false;document.querySelector('#status').textContent='Rematch? The arena is still hungry.';document.querySelector('#start').textContent='REMATCH';document.querySelector('#overlay').style.display='grid';}else requestAnimationFrame(loop);};
+    drawFighter = function(a) { const x=a.x,y=a.y;ctx.save();ctx.translate(x,y);ctx.scale(a.dir,1);ctx.globalAlpha=a.hurt?.7+Math.sin(a.hurt*3)*.3:1;ctx.shadowBlur=22;ctx.shadowColor=a.color;ctx.fillStyle='#0b0820';ctx.beginPath();ctx.ellipse(0,2,35,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=a.color;ctx.beginPath();ctx.roundRect(-20,-91,40,55,9);ctx.fill();ctx.fillStyle=a.accent;ctx.globalAlpha*=.6;ctx.fillRect(-14,-84,8,42);ctx.globalAlpha=a.hurt?.7+Math.sin(a.hurt*3)*.3:1;ctx.fillStyle='#f3d1ba';ctx.beginPath();ctx.arc(0,-112,19,0,Math.PI*2);ctx.fill();ctx.fillStyle=a.accent;ctx.beginPath();ctx.arc(0,-124,19,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle='#17112f';ctx.fillRect(-11,-114,6,4);ctx.fillRect(6,-114,6,4);ctx.fillStyle=a.color;ctx.fillRect(-20,-38,14,38);ctx.fillRect(6,-38,14,38);ctx.fillRect(19,-82,30,12);ctx.fillRect(-49,-82,30,12);if(a.attack>0){ctx.fillStyle=a.attackType==='special'?'#ffe66d':a.accent;ctx.shadowBlur=35;ctx.beginPath();ctx.arc(a.attackType==='special'?78:55,-77,a.attackType==='special'?35:20,0,Math.PI*2);ctx.fill();}ctx.restore(); };
+    draw = function(){ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake--;}const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#050414');sky.addColorStop(.48,'#20105a');sky.addColorStop(.49,'#542a83');sky.addColorStop(1,'#09051a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);ctx.globalAlpha=.18;for(let i=0;i<8;i++){ctx.fillStyle=i%2?'#ff4d9d':'#14f195';ctx.beginPath();ctx.moveTo(W/2,255);ctx.lineTo(i*160,0);ctx.lineTo(i*160+55,0);ctx.closePath();ctx.fill();}ctx.globalAlpha=1;ctx.strokeStyle='#59419a';ctx.lineWidth=2;for(let y=286;y<floor;y+=Math.pow(y-floor,2)/180+8){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}for(let x=-W;x<W*2;x+=70){ctx.beginPath();ctx.moveTo(W/2,260);ctx.lineTo(x,floor);ctx.stroke();}ctx.fillStyle='#17103b';ctx.fillRect(0,floor,W,H-floor);ctx.fillStyle='#a855f7';ctx.shadowBlur=24;ctx.shadowColor='#a855f7';ctx.fillRect(0,floor,W,5);ctx.shadowBlur=0;ctx.fillStyle='#ffe66d';ctx.font='900 18px system-ui';ctx.textAlign='center';ctx.fillText('NEON DOJO',W/2,300);drawFighter(p1);drawFighter(p2);particles.forEach(q=>{ctx.globalAlpha=q.life;ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,q.size,q.size);});ctx.restore();};
+    draw();
+  </script>
+</body>
+</html>
