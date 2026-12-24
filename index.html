@@ -45,7 +45,7 @@
       </div>
       <div id="overlay" class="overlay"><div class="card"><h2>NEON CLASH</h2><p id="status">Fight your brother online or on one keyboard.</p><button id="start">LOCAL FIGHT</button><hr><button id="create">CREATE ROOM</button><p id="roomText"></p><input id="room" maxlength="6" placeholder="Enter 6-letter room code"><button id="join">JOIN ROOM</button></div></div>
     </section>
-    <div class="controls"><span><b style="color:#14f195">BOTH PLAYERS</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>Q</kbd><kbd>E</kbd> sidestep · <kbd>W</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> power</span><span>Use the same keys on both laptops</span></div>
+    <div class="controls"><span><b style="color:#14f195">P1</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> power</span><span><b style="color:#ff4d9d">P2</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> sidestep · <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> attacks</span></div>
   </main>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script>
@@ -55,7 +55,7 @@
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; sendInput(); });
     addEventListener('blur', () => { Object.keys(keys).forEach(k => delete keys[k]); });
     const p1 = fighter(245, '#14f195', '#00d9ff', 1, { left:'a', right:'d', stepL:'q', stepR:'e', jump:'w', punch:'j', kick:'k', special:'l' });
-    const p2 = fighter(855, '#ff4d9d', '#ff9f43', -1, { left:'a', right:'d', stepL:'q', stepR:'e', jump:'w', punch:'j', kick:'k', special:'l' });
+    const p2 = fighter(855, '#ff4d9d', '#ff9f43', -1, { left:'arrowleft', right:'arrowright', stepL:'arrowdown', stepR:'never', jump:'arrowup', punch:'j', kick:'k', special:'l' });
     let running = false, ended = false, time = 60, last = 0, shake = 0;
     function fighter(x, color, accent, dir, control) { return { x, y:floor, vx:0, vy:0, dir, color, accent, control, hp:100, meter:0, grounded:true, attack:0, attackType:'', cooldown:0, hurt:0, block:false, wins:0 }; }
     function reset() { Object.assign(p1, fighter(245,p1.color,p1.accent,1,p1.control)); Object.assign(p2, fighter(855,p2.color,p2.accent,-1,p2.control)); time=60; ended=false; running=true; document.querySelector('#overlay').style.display='none'; last=performance.now(); requestAnimationFrame(loop); }
